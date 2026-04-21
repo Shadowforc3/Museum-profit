@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Torn Museum Profit Calculator</title>
+<style>
+    body {
+        background: #1b1b1b;
+        color: #ddd;
+        font-family: "Segoe UI", "Roboto", sans-serif;
+        padding: 20px;
+    }
+    #container {
+        background: linear-gradient(135deg, #333 0%, #222 100%);
+        padding: 20px;
+        border-radius: 5px;
+        border: 1px solid #444;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+</style>
+</head>
+<body>
+
+<h2>Torn Museum Profit Calculator</h2>
+
+<label>API Key:</label>
+<input id="apiKey" type="text" style="width:300px;">
+<button onclick="saveKey()">Save</button>
+
+<div id="container">Waiting for API key…</div>
+
+<script>
+const BASE_COSTS = { plushie: 54100, flower: 6600 };
+const SETS = {
+    plushie: { name: "PLUSHIE SET", ids: [186,187,215,258,261,264,266,268,269,273,274,281,384] },
+    flower: { name: "FLOWER SET", ids: [260,263,267,271,272,277,282,383,385,617,618] }
+};
+
+document.getElementById("apiKey").value = localStorage.getItem("torn_api_key") || "";
+
+function saveKey() {
+    const key = document.getElementById("apiKey").value.trim();
+    localStorage.setItem("torn_api_key", key);
+    run();
+}
+
+async function run() {
+    const apiKey = localStorage.getItem("torn_api_key");
+    const container = document.getElementById("container");
+
+    if (!apiKey) {
+        container.innerHTML = "Enter your API key to begin.";
+        return;
+    }
+
+    container.innerHTML = "Syncing with market…";
+
+    try {
+        const pointRes = await fetch(`https://api.torn.com/market/?selections=pointsmarket&key=${apiKey}`).then(r => r.json());
+        const itemRes = await fetch(`https://api.torn.com/torn/?selections=items&key=${apiKey}`).then(r => r.json());
+
+        const pointPrice = Object.values(pointRes.pointsmarket)[0].cost;
+        const val10 = pointPrice * 10;
+        const val11 = pointPrice * 11;
+
+        let html = `<div style="display:flex; gap:20px;">`;
+
+        for (const key in SETS) {
+            const set = SETS[key];
+            let marketCost = 0;
+
+            set.ids.forEach(id => marketCost += itemRes.items[id].market_value);
+
+            const marketProfit = val10 - marketCost;
+            const selfProfit = val10 - BASE_COSTS[key];
+            const mdayProfit = val11 - BASE_COSTS[key];
+
+            html += `
+                <div style="flex:1; background:rgba(255,255,255,0.03); border:1px solid #444; border-radius:4px; padding:15px;">
+                    <div style="font-size:10px; color:#888; margin-bottom:10px;">
+                        ${set.name} — Base Cost: $${BASE_COSTS[key].toLocaleString()}
+                    </div>
+
+                    <div style="display:flex; gap:15px; margin-bottom:15px;">
+                        <div style="flex:1;">
+                            <div style="font-size:11px; color:#aaa;">Market Flip</div>
+                            <div style="font-size:18px; font-weight:bold; color:${marketProfit>0?'#63E2B7':'#F25C5C'};">
+                                $${marketProfit.toLocaleString()}
+                            </div>
+                        </div>
+
+                        <div style="flex:1; border-left:1px solid #444; padding-left:15px;">
+                            <div style="font-size:11px; color:#aaa;">Self-Sourced</div>
+                            <div style="font-size:18px; font-weight:bold; color:#63E2B7;">
+                                $${selfProfit.toLocaleString()}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background:rgba(55,162,235,0.15); border:1px solid rgba(55,162,235,0.3); padding:8px 12px; border-radius:3px;">
+                        <div style="font-size:10px; color:#37a2eb; font-weight:bold;">Museum Day + Self-Sourced</div>
+                        <div style="font-size:16px; font-weight:bold; color:#73C2FB;">
+                            $${mdayProfit.toLocaleString()} <span style="font-size:10px;">(11 PTS)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        html += `
+            <div style="width:150px; background:#111; border:1px solid #444; border-radius:4px; padding:10px; text-align:center;">
+                <div style="font-size:10px; color:#888;">Point Price</div>
+                <div style="font-size:20px; font-weight:bold; color:#fff;">$${pointPrice.toLocaleString()}</div>
+            </div>
+        </div>`;
+
+        container.innerHTML = html;
+
+    } catch (err) {
+        container.innerHTML = `<div style="color:#F25C5C;">API Error: Could not reach Torn servers.</div>`;
+    }
+}
+
+run();
+</script>
+
+</body>
+</html>
